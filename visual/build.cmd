@@ -13,7 +13,7 @@ set "icon="
 if exist "app.ico" set "icon=/win32icon:app.ico"
 "%fx%\csc.exe" /nologo /noconfig /nostdlib+ /langversion:5 /platform:anycpu ^
     /target:winexe /optimize+ /codepage:65001 /out:"build\VisualWorker.exe" ^
-    /win32manifest:app.manifest %icon% /lib:"%fx%,%fx%\WPF" ^
+    /win32manifest:app.manifest %icon% /lib:"%fx%" /lib:"%fx%\WPF" ^
     /reference:mscorlib.dll,System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll ^
     /reference:System.Xml.dll,System.Xml.Linq.dll,System.Runtime.Serialization.dll,Accessibility.dll ^
     /reference:WindowsBase.dll,UIAutomationClient.dll,UIAutomationTypes.dll,System.Configuration.dll *.cs
