@@ -1,0 +1,21 @@
+QuietDesk local OCR component
+
+Tesseract 5.5.5 © the Tesseract authors, Apache License 2.0.
+https://github.com/tesseract-ocr/tesseract/tree/4292f6890aa86ef64eba32090358f40f69dd6d28
+License text in licenses/Tesseract-Apache-2.0.txt.
+
+Leptonica 1.87.0 © Dan S. Bloomberg and contributors, BSD two-clause license.
+https://github.com/DanBloomberg/leptonica/tree/13275a278eb55b5746e33f95fbf5a2c8f604b3ab
+Copyright notices and conditions in licenses/Leptonica.txt.
+
+Tesseract fast trained models for simplified Chinese and English, Apache License 2.0.
+https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd
+License text in licenses/Tessdata-Apache-2.0.txt. Model SHA-256:
+chi_sim.traineddata  a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730
+eng.traineddata      7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+
+Windows build toolchain includes GCC 16.2.0 runtime libraries (GNU GPL v3 with the
+GCC Runtime Library Exception), MinGW-w64 14.0.0 runtime and winpthreads.
+https://gcc.gnu.org/   https://www.mingw-w64.org/
+Related license texts and notices in licenses/GNU-GPL-3.txt, licenses/GCC-runtime-exception.txt,
+licenses/MinGW-w64.txt, licenses/MinGW-w64-AUTHORS.txt and licenses/Winpthreads.txt.

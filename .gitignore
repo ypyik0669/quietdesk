@@ -1,0 +1,6 @@
+/target/
+/dist/
+/visual/build/
+/backup-*.tar.gz
+quietdesk-data/
+.DS_Store

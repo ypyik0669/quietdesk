@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "packId": "quietdesk-builtin-cn",
+  "packName": "国产桌面客户端默认规则集",
+  "description": "面向百度网盘、WPS、迅雷、网易云音乐、QQ音乐及常见右下角弹窗的零侵入静默关闭规则。全部启用安全护栏，不修改目标软件文件。",
+  "updatedAt": "2026-12-02",
+  "rules": [
+    {
+      "id": "baidunetdisk-vip-modal-uia",
+      "name": "百度网盘 · 会员促销弹窗自动关闭",
+      "appName": "百度网盘",
+      "description": "检测百度网盘主窗口或子窗口内弹出的超级会员/SVIP/限时特惠浮层，静默触发关闭或暂不开通按钮，不抢鼠标焦点。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 100,
+      "matchCriteria": {
+        "processNames": ["baidunetdisk.exe", "baidunetdiskhost.exe", "baidunetdiskrender.exe"],
+        "popupOnly": false,
+        "excludeMainWindow": false,
+        "anyAnchors": [
+          "开通超级会员",
+          "开通SVIP",
+          "超级会员限时",
+          "续费超级会员",
+          "会员专享特惠",
+          "极速下载体验",
+          "首月特惠",
+          "领福利",
+          "开通会员立享"
+        ],
+        "target": {
+          "controlTypes": ["Button", "Hyperlink", "Text", "Image", "Custom", "Pane"],
+          "nameEquals": ["关闭", "暂不开通", "以后再说", "跳过", "残忍拒绝", "放弃优惠", "暂不需要", "×", "✕", "X", "close", "Close"],
+          "nameContains": ["暂不开通", "以后再说", "关闭弹窗", "跳过"],
+          "maxControlWidth": 180,
+          "maxControlHeight": 64
+        }
+      },
+      "action": { "kind": "autoSilent" },
+      "safety": {
+        "forbiddenTexts": ["传输列表", "下载设置", "退出登录", "安全验证", "手机号"],
+        "requireUserIdleMs": 200,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 2500,
+      "maxHitsPerMinute": 6
+    },
+    {
+      "id": "baidunetdisk-popup-window-close",
+      "name": "百度网盘 · 独立推广小弹窗关闭",
+      "appName": "百度网盘",
+      "description": "拦截百度网盘弹出的独立活动推广或会员促销小窗口，不误关主窗口和文件传输窗口。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 95,
+      "matchCriteria": {
+        "processNames": ["baidunetdisk.exe", "baidunetdiskhost.exe", "yunutilityservice.exe"],
+        "popupOnly": true,
+        "excludeMainWindow": true,
+        "maxWidth": 820,
+        "maxHeight": 660,
+        "anyAnchors": [
+          "超级会员",
+          "SVIP",
+          "限时特惠",
+          "福利中心",
+          "活动推荐",
+          "会员特权",
+          "每日抽奖",
+          "免费领会员"
+        ]
+      },
+      "action": { "kind": "windowClose" },
+      "safety": {
+        "forbiddenTexts": ["分享文件", "选择下载路径", "新建文件夹", "传输", "登录", "扫码"],
+        "requireUserIdleMs": 0,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 2500,
+      "maxHitsPerMinute": 6
+    },
+    {
+      "id": "wps-promo-popup-close",
+      "name": "WPS Office · 稻壳/会员推广弹窗关闭",
+      "appName": "WPS Office",
+      "description": "静默关闭 WPS 桌面右下角热点资讯、稻壳模板及超级会员续费促销弹窗。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 90,
+      "matchCriteria": {
+        "processNames": ["wps.exe", "wpscenter.exe", "wpscloudsvr.exe", "ksolaunch.exe", "wpsnotify.exe"],
+        "popupOnly": true,
+        "excludeMainWindow": true,
+        "maxWidth": 760,
+        "maxHeight": 600,
+        "anyAnchors": [
+          "WPS超级会员",
+          "超级会员",
+          "稻壳会员",
+          "开通会员",
+          "限时特惠",
+          "热点资讯",
+          "精选模板"
+        ]
+      },
+      "action": { "kind": "windowClose" },
+      "safety": {
+        "forbiddenTexts": ["另存为", "保存文档", "打印", "导出", "密码", "崩溃恢复"],
+        "requireUserIdleMs": 0,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 2500,
+      "maxHitsPerMinute": 6
+    },
+    {
+      "id": "wps-inline-vip-uia",
+      "name": "WPS Office · 窗口内会员提示自动关闭",
+      "appName": "WPS Office",
+      "description": "针对 WPS 主界面内部弹出的会员升级浮层，静默触发关闭或暂不开通按钮。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 88,
+      "matchCriteria": {
+        "processNames": ["wps.exe", "wpscenter.exe"],
+        "popupOnly": false,
+        "excludeMainWindow": false,
+        "anyAnchors": ["WPS超级会员", "开通超级会员", "会员专享特惠", "立即续费"],
+        "target": {
+          "controlTypes": ["Button", "Hyperlink", "Text", "Custom"],
+          "nameEquals": ["关闭", "暂不开通", "以后再说", "跳过", "×", "✕", "X"],
+          "nameContains": ["暂不开通", "以后再说"],
+          "maxControlWidth": 160,
+          "maxControlHeight": 56
+        }
+      },
+      "action": { "kind": "autoSilent" },
+      "safety": {
+        "forbiddenTexts": ["是否保存", "未保存", "另存为", "覆盖", "删除"],
+        "requireUserIdleMs": 200,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 3000,
+      "maxHitsPerMinute": 5
+    },
+    {
+      "id": "xunlei-promo-popup-close",
+      "name": "迅雷 · 会员促销与资讯弹窗关闭",
+      "appName": "迅雷",
+      "description": "静默关闭迅雷客户端右下角资讯和超级会员促销弹窗。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 85,
+      "matchCriteria": {
+        "processNames": ["thunder.exe", "thunderplatform.exe", "xlbrowser.exe", "thundermini.exe"],
+        "popupOnly": true,
+        "excludeMainWindow": true,
+        "maxWidth": 760,
+        "maxHeight": 600,
+        "anyAnchors": ["超级会员", "白金会员", "迅雷会员", "限时特惠", "精彩推荐", "极速加速"]
+      },
+      "action": { "kind": "windowClose" },
+      "safety": {
+        "forbiddenTexts": ["新建下载", "下载路径", "删除任务", "彻底删除"],
+        "requireUserIdleMs": 0,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 2500,
+      "maxHitsPerMinute": 6
+    },
+    {
+      "id": "tencent-mini-news-close",
+      "name": "腾讯系软件 · 迷你首页与推广弹窗关闭",
+      "appName": "腾讯系客户端",
+      "description": "拦截 QQ/腾讯视频等软件弹出的迷你资讯页和活动推广独立小窗。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 80,
+      "matchCriteria": {
+        "processNames": ["txplatform.exe", "minibrowser.exe", "qqlive.exe", "qqmusic.exe"],
+        "popupOnly": true,
+        "excludeMainWindow": true,
+        "maxWidth": 800,
+        "maxHeight": 640,
+        "anyAnchors": ["腾讯网迷你版", "今日热点", "绿钻豪华版", "超级影视VIP", "开通VIP", "限时特惠"]
+      },
+      "action": { "kind": "windowClose" },
+      "safety": {
+        "forbiddenTexts": ["聊天记录", "文件传输", "账号安全", "登录"],
+        "requireUserIdleMs": 0,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 2500,
+      "maxHitsPerMinute": 6
+    },
+    {
+      "id": "cloudmusic-vip-modal-uia",
+      "name": "网易云音乐 · 黑胶 VIP 推广弹窗关闭",
+      "appName": "网易云音乐",
+      "description": "检测网易云音乐内的黑胶 VIP 促销浮层并静默关闭。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 75,
+      "matchCriteria": {
+        "processNames": ["cloudmusic.exe"],
+        "popupOnly": false,
+        "excludeMainWindow": false,
+        "anyAnchors": ["黑胶VIP", "开通黑胶", "黑胶SVIP", "限时特惠", "续费立减"],
+        "target": {
+          "controlTypes": ["Button", "Hyperlink", "Text", "Custom"],
+          "nameEquals": ["关闭", "暂不开通", "以后再说", "跳过", "×", "✕", "X"],
+          "maxControlWidth": 160,
+          "maxControlHeight": 56
+        }
+      },
+      "action": { "kind": "autoSilent" },
+      "safety": {
+        "forbiddenTexts": ["删除歌单", "退出登录", "支付"],
+        "requireUserIdleMs": 200,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 3000,
+      "maxHitsPerMinute": 5
+    },
+    {
+      "id": "sogou-corner-popup-close",
+      "name": "搜狗输入法 · 桌面右下角推广弹窗关闭",
+      "appName": "搜狗输入法",
+      "description": "静默关闭搜狗输入法推送的皮肤、资讯和活动小弹窗。",
+      "enabled": true,
+      "source": { "kind": "builtin" },
+      "priority": 70,
+      "matchCriteria": {
+        "processNames": ["sogoucloud.exe", "sgtool.exe", "sogoupy.exe"],
+        "popupOnly": true,
+        "excludeMainWindow": true,
+        "maxWidth": 640,
+        "maxHeight": 520,
+        "anyAnchors": ["精选皮肤", "热点推荐", "福利", "推广", "立即体验", "会员"]
+      },
+      "action": { "kind": "windowClose" },
+      "safety": {
+        "forbiddenTexts": ["词库", "导出", "属性设置", "登录"],
+        "requireUserIdleMs": 0,
+        "skipWhenMousePressed": true
+      },
+      "cooldownMs": 2500,
+      "maxHitsPerMinute": 6
+    }
+  ]
+}

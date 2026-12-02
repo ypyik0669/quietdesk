@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QuietDesk</title>
+<style>
+  :root {
+    --stage: #12141a;
+    --panel-top: rgba(50, 52, 58, 0.96);
+    --panel-bot: rgba(36, 38, 43, 0.98);
+    --card: rgba(255, 255, 255, 0.055);
+    --card-hover: rgba(255, 255, 255, 0.09);
+    --pill: rgba(255, 255, 255, 0.10);
+    --pill-hover: rgba(255, 255, 255, 0.16);
+    --border: rgba(255, 255, 255, 0.10);
+    --border-soft: rgba(255, 255, 255, 0.07);
+    --ink: rgba(255, 255, 255, 0.94);
+    --ink-2: rgba(255, 255, 255, 0.62);
+    --ink-3: rgba(255, 255, 255, 0.62);
+    --blue: #0a84ff;
+    --blue-glow: rgba(10, 132, 255, 0.34);
+    --blue-soft: rgba(10, 132, 255, 0.22);
+    --blue-border: rgba(64, 156, 255, 0.50);
+    --green: #30d158;
+    --amber: #ff9f0a;
+    --red: #ff453a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Microsoft YaHei UI", "Segoe UI Variable", "PingFang SC", sans-serif;
+    background: radial-gradient(circle at 50% 0%, #1d2230 0%, var(--stage) 65%);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  .stage {
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 26px 14px 24px;
+  }
+
+  .popover-wrap {
+    position: relative;
+    width: 356px;
+    max-width: 100%;
+  }
+
+  .caret {
+    width: 16px;
+    height: 16px;
+    background: #33353b;
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    transform: rotate(45deg);
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    margin-left: -8px;
+    border-radius: 3px 0 0 0;
+    z-index: 1;
+  }
+
+  .popover {
+    position: relative;
+    z-index: 2;
+    background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 18px;
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.58),
+      0 4px 16px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    padding: 16px 14px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+  }
+
+  /* Edge --app compact flyout mode on Windows (384x560) fills cleanly edge-to-edge */
+  @media (max-width: 430px) {
+    html, body { background: #26282e; }
+    .stage { padding: 0; min-height: 100vh; }
+    .popover-wrap { width: 100%; height: 100vh; }
+    .caret { display: none; }
+    .popover {
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+      min-height: 100vh;
+      padding: 14px 14px 12px;
+    }
+  }
+
+  /* Header logo + whisper */
+  .top-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 0 1px;
+  }
+  .logo-mark {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    position: relative;
+    transition: opacity 0.2s;
+  }
+  .logo-mark.paused { opacity: 0.45; }
+  .logo-dot {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px rgba(48, 209, 88, 0.8);
+    border: 1.5px solid #2e3036;
+  }
+  .logo-mark.dry .logo-dot { background: var(--amber); box-shadow: 0 0 8px rgba(255, 159, 10, 0.8); }
+  .logo-mark.paused .logo-dot { background: #8e8e93; box-shadow: none; }
+
+  .brand-whisper {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    letter-spacing: 0.1px;
+  }
+
+  /* Icon Tab Bar (inspired by macOS utility bar) */
+  .icon-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 4px;
+  }
+  .icon-tab {
+    position: relative;
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 500;
+    transition: color 0.16s, background 0.16s;
+  }
+  .icon-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+  .icon-tab.active {
+    color: #60b0ff;
+    background: radial-gradient(circle at 50% 50%, var(--blue-glow) 0%, rgba(10, 132, 255, 0.12) 72%);
+  }
+  .tab-dot {
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 600;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    margin-left: 1px;
+  }
+  .tab-dot.show { display: inline-flex; }
+
+  /* Section & Inner Glass Card */
+  .view { display: none; flex-direction: column; gap: 9px; flex: 1; }
+  .view.active { display: flex; }
+
+  .sec-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .glass-card {
+    background: var(--card);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 13px 13px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .row-title { font-size: 13.5px; font-weight: 500; color: var(--ink); }
+  .row-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
+
+  /* Crisp macOS Switch */
+  .sw {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .sw.lg { width: 48px; height: 26px; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.22);
+    cursor: pointer;
+    transition: background 0.18s;
+  }
+  .sw-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 0.18s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  .sw.lg .sw-track::after { width: 22px; height: 22px; }
+  .sw input:checked + .sw-track { background: var(--blue); }
+  .sw input:checked + .sw-track::after { transform: translateX(20px); }
+  .sw.lg input:checked + .sw-track::after { transform: translateX(22px); }
+
+  /* Quick App Pill Grid (matching the duration pills in reference) */
+  .pill-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .app-pill {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--pill);
+    color: rgba(255, 255, 255, 0.78);
+    height: 30px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+    padding: 0 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-pill:hover { background: var(--pill-hover); color: #fff; }
+  .app-pill.on {
+    background: var(--blue-soft);
+    border-color: var(--blue-border);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(10, 132, 255, 0.18);
+  }
+  .app-pill.action-pill {
+    background: rgba(255, 255, 255, 0.06);
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.20);
+    color: #8cc8ff;
+    grid-column: 1 / -1;
+  }
+  .app-pill.action-pill:hover {
+    background: rgba(10, 132, 255, 0.20);
+    border-color: var(--blue-border);
+    color: #fff;
+  }
+
+  .hint-line {
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+
+  /* Disclosure row (> 选项) */
+  .disclosure-btn {
+    border: none;
+    background: none;
+    color: var(--ink-2);
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    padding: 2px 0;
+    width: fit-content;
+  }
+  .disclosure-btn:hover { color: var(--ink); }
+  .disclosure-arrow {
+    display: inline-block;
+    transition: transform 0.16s;
+    font-size: 11px;
+  }
+  .disclosure-btn.open .disclosure-arrow { transform: rotate(90deg); }
+  .disclosure-panel {
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+    padding-top: 6px;
+  }
+  .disclosure-panel.open { display: flex; }
+
+  .hairline {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    margin: 1px 0;
+  }
+
+  /* Footer dual buttons (matching 设置 | 退出) */
+  .footer-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: auto;
+  }
+  .foot-btn {
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.065);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.14s;
+  }
+  .foot-btn:hover { background: rgba(255, 255, 255, 0.12); }
+  .foot-btn.primary {
+    background: var(--blue);
+    border-color: transparent;
+    color: #fff;
+  }
+  .foot-btn.primary:hover { background: #1d90ff; }
+
+  /* Compact inner scroll areas for Rules / Inspector / Logs */
+  .scroll-box {
+    max-height: 318px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-right: 2px;
+  }
+  .scroll-box::-webkit-scrollbar { width: 4px; }
+  .scroll-box::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 99px; }
+
+  .mini-item {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 9px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mini-item.off { opacity: 0.55; }
+  .mini-title { font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-meta { font-size: 11px; color: var(--ink-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .mini-btn {
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--ink);
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mini-btn:hover { background: rgba(255, 255, 255, 0.15); }
+  .mini-btn.blue { background: var(--blue-soft); border-color: var(--blue-border); color: #8cc8ff; }
+  .mini-btn.red { background: rgba(255, 69, 58, 0.16); border-color: rgba(255, 69, 58, 0.35); color: #ff8a82; }
+
+  /* Dark compact inputs */
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--ink-2); }
+  .input, .select, .textarea {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: 12px;
+    padding: 7px 9px;
+    font-family: inherit;
+    user-select: text;
+  }
+  .input:focus, .select:focus, .textarea:focus {
+    outline: none;
+    border-color: var(--blue);
+  }
+  .select option { background: #26282e; color: #fff; }
+  .textarea { font-family: Consolas, "SF Mono", monospace; min-height: 180px; resize: vertical; }
+
+  .tag-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .dot-ok { background: var(--green); }
+  .dot-warn { background: var(--amber); }
+  .dot-blue { background: var(--blue); }
+  .dot-red { background: var(--red); }
+
+  .chip-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--ink-2);
+  }
+  .chip button {
+    border: none;
+    background: none;
+    color: var(--ink-3);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+  }
+  .chip button:hover { color: var(--red); }
+
+  .sim-bar {
+    display: flex;
+    gap: 6px;
+  }
+  .sim-bar .mini-btn { flex: 1; text-align: center; padding: 6px 6px; }
+
+  .alert-strip {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(255, 159, 10, 0.16);
+    border: 1px solid rgba(255, 159, 10, 0.35);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    color: #ffd180;
+  }
+
+  /* Overlay sheet for JSON edit / Import-Export */
+  .sheet-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.56);
+    z-index: 90;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .sheet-bg.open { display: flex; }
+  .sheet {
+    width: 344px;
+    max-width: 100%;
+    background: #282a30;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+
+  /* Top centered toast so it NEVER covers bottom inputs */
+  .toast {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translate(-50%, -12px);
+    background: rgba(20, 22, 28, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 99px;
+    font-size: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s;
+    z-index: 200;
+    white-space: nowrap;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .empty { text-align: center; color: var(--ink-3); font-size: 12px; padding: 24px 10px; }
+  [hidden] { display: none !important; }
+  button, input, select, textarea { font-family: inherit; }
+  .stage { background: radial-gradient(ellipse at 50% 10%, rgba(40, 54, 77, .27), transparent 65%); }
+  .icon-tab, .brand-whisper, .hint-line, .row-sub, .mini-meta { font-size: 12px; }
+  .foot-btn, .input, .select { font-size: 13px; }
+  .hint-line, .row-sub { line-height: 1.55; }
+  .row-between > :first-child { min-width: 0; }
+  :focus-visible, .sw input:focus-visible + .sw-track { outline: 2px solid #86bfff; outline-offset: 3px; }
+  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+  button:disabled, .sw input:disabled + .sw-track { opacity: .46; cursor: default; }
+  .sw.small { width: 37px; height: 21px; }
+  .sw.small .sw-track::after { width: 17px; height: 17px; }
+  .sw.small input:checked + .sw-track::after { transform: translateX(16px); }
+  .learn-link { width: 100%; gap: 7px; }
+  .quiet-link { background: transparent; color: #8cc8ff; border: 0; cursor: pointer; font-size: 12px; padding: 3px 0; }
+  .segment { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; border-radius: 10px; background: rgba(0, 0, 0, .22); }
+  .segment button { background: transparent; border: 1px solid transparent; border-radius: 7px; color: var(--ink-2); height: 30px; cursor: pointer; font-size: 12.5px; }
+  .segment button[aria-pressed="true"] { background: rgba(255,255,255,.12); border-color: var(--border); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .pick-content { display: flex; flex-direction: column; gap: 10px; }
+  .pick-shortcut { color: var(--ink-3); font-size: 11.5px; }
+  .visual-steps { display: flex; flex-direction: column; gap: 7px; }
+  .visual-steps li { display: flex; align-items: baseline; gap: 9px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+  .visual-steps .step { color: #8cc8ff; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  .take-actions { display: grid; grid-template-columns: 1.25fr 1fr; gap: 7px; }
+  .worker-status { padding: 8px 10px; border-left: 2px solid var(--blue); border-radius: 2px 6px 6px 2px; background: rgba(10,132,255,.07); font-size: 12px; color: var(--ink-2); }
+  .worker-status.unavailable { border-color: #87929f; background: rgba(255,255,255,.04); }
+  .mini-item .row-copy { flex: 1; min-width: 0; }
+  .mini-item.off .mini-title { color: var(--ink-2); }
+  .mini-item.off { opacity: 1; background: rgba(255,255,255,.02); }
+  .sheet { width: min(344px,100%); max-height: calc(100dvh - 30px); overflow-y: auto; }
+  .sheet .row-title { overflow-wrap: anywhere; }
+  .sheet .row-sub { overflow-wrap: anywhere; user-select: text; }
+  .sheet-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sheet .wide { padding: 0 16px; }
+  #visualRuleTitle { margin: 0; }
+  @media (max-width: 430px) { .stage { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="popover-wrap">
+    <div class="caret"></div>
+    <div class="popover">
+      <!-- Top Minimal Brand -->
+      <div class="top-brand">
+        <div id="logoMark" class="logo-mark">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span class="logo-dot"></span>
+        </div>
+        <div id="brandWhisper" class="brand-whisper">正在连接守护引擎...</div>
+      </div>
+
+      <!-- Compact Icon Bar -->
+      <nav class="icon-bar" aria-label="控制面板">
+        <button class="icon-tab active" data-view="home" title="守护开关">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          <span>开关</span>
+        </button>
+        <button class="icon-tab" data-view="picker" title="学习新提示">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+          <span>拾取</span>
+        </button>
+        <button class="icon-tab" data-view="rules" title="规则管理">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span>规则</span>
+        </button>
+        <button class="icon-tab" data-view="logs" title="拦截日志与订阅">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>日志</span>
+          <span id="logDot" class="tab-dot">0</span>
+        </button>
+      </nav>
+
+      <div id="breakerStrip" class="alert-strip">
+        <span id="breakerMsg">部分规则已自动熔断</span>
+        <button class="mini-btn" id="btnResetBreaker">恢复</button>
+      </div>
+
+      <!-- VIEW 1: SIMPLE HOME SWITCH PANEL -->
+      <section id="view-home" class="view active">
+        <div class="sec-label">
+          <span>软件内推广</span>
+          <span id="homeRuleSummary" style="color:var(--ink-3);font-size:11px;">-</span>
+        </div>
+
+        <div class="glass-card">
+          <div class="row-between">
+            <div>
+              <div id="masterTitle" class="row-title">QuietDesk</div>
+              <div id="masterSub" class="row-sub">正在读取本地规则…</div>
+            </div>
+            <label class="sw lg">
+              <input type="checkbox" id="swEnabled" aria-label="启用弹窗拦截" disabled />
+              <span class="sw-track"></span>
+            </label>
+          </div>
+
+          <div id="appPillGrid" class="pill-grid"></div>
+
+          <div class="hint-line" id="appCoverageHint">这些应用有专用规则，其他前台软件也会自动检测。</div>
+          <button id="homeAutoDemo" class="app-pill action-pill learn-link" type="button" disabled>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 4.5v15l12-7.5z"/></svg>
+            测试自动检测
+          </button>
+
+          <button id="btnOptionsToggle" class="disclosure-btn" type="button">
+            <span class="disclosure-arrow">›</span>
+            <span>选项</span>
+          </button>
+
+          <div id="optionsPanel" class="disclosure-panel">
+            <div class="row-between">
+              <div>
+                <div class="row-title" style="font-size:12.5px;">通用自动检测</div>
+                <div id="autoMethod" class="row-sub"></div>
+              </div>
+              <label class="sw">
+                <input type="checkbox" id="swAutoDetect" aria-label="通用自动检测" disabled />
+                <span class="sw-track"></span>
+              </label>
+            </div>
+            <div class="row-between">
+              <div class="row-sub">通用检测已排除 <span id="autoExcludedCount">0</span> 个进程</div>
+              <button class="mini-btn" type="button" onclick="switchView('logs');openSubSection('exceptions')">管理例外</button>
+            </div>
+            <div class="row-between">
+              <div>
+                <div class="row-title" style="font-size:12.5px;">开机静默自启</div>
+                <div class="row-sub">在 Windows 登录后驻留系统托盘</div>
+              </div>
+              <label class="sw">
+                <input type="checkbox" id="swAutoStart" aria-label="开机静默自启" disabled />
+                <span class="sw-track"></span>
+              </label>
+            </div>
+            <div class="row-between">
+              <div class="row-sub">已设置 <span id="forbiddenCount">…</span> 个保护词</div>
+              <button class="mini-btn" onclick="switchView('logs');openSubSection('guard')">管理</button>
+            </div>
+            <div id="simSection" style="display:none;">
+              <div class="row-sub" style="margin-bottom:5px;">控件规则模拟测试</div>
+              <div class="sim-bar">
+                <button class="mini-btn blue" onclick="triggerDemo('baidu-vip')">测百度会员弹窗</button>
+                <button class="mini-btn" onclick="triggerDemo('baidu-delete')">测删除护栏</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hairline"></div>
+
+          <div class="row-between">
+            <div>
+              <div class="row-title">试运行模式</div>
+              <div class="row-sub">命中时仅记录日志</div>
+            </div>
+            <label class="sw">
+              <input type="checkbox" id="swDryRun" aria-label="试运行模式" disabled />
+              <span class="sw-track"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: COMPACT CROSSHAIR PICKER -->
+      <section id="view-picker" class="view">
+        <div class="sec-label">
+          <span>为漏掉的提示添加规则</span>
+          <span class="pick-shortcut" id="pickerShortcut">Ctrl + Shift + X</span>
+        </div>
+
+        <div class="glass-card">
+          <div class="segment" role="group" aria-label="学习方式">
+            <button id="modeControl" type="button" aria-pressed="true" aria-controls="controlPane">控件拾取</button>
+            <button id="modeVisual" type="button" aria-pressed="false" aria-controls="visualPane">截图学习</button>
+          </div>
+          <div id="controlPane" class="pick-content">
+          <button id="btnStartPicker" class="foot-btn primary" disabled>开始准星拾取</button>
+          <div id="controlHint" class="hint-line">用准星选中提示自己的关闭按钮，即可查看并保存控件规则。</div>
+          <div id="pickerForm" style="display:none;flex-direction:column;gap:8px;">
+            <div class="hairline"></div>
+            <div id="pickerSnapMeta" class="row-sub"></div>
+            <div class="field">
+              <label for="pickName">规则名称</label>
+              <input id="pickName" class="input" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <div class="field">
+                <label for="pickAppName">应用名</label>
+                <input id="pickAppName" class="input" />
+              </div>
+              <div class="field">
+                <label for="pickProcesses">目标进程</label>
+                <input id="pickProcesses" class="input" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="pickAnchors">推广锚点词</label>
+              <input id="pickAnchors" class="input" placeholder="如：开通超级会员, 限时特惠" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <div class="field">
+                <label for="pickTargetName">关闭按钮文本</label>
+                <input id="pickTargetName" class="input" />
+              </div>
+              <div class="field">
+                <label for="pickActionKind">关闭方式</label>
+                <select id="pickActionKind" class="select">
+                  <option value="autoSilent">智能静默</option>
+                  <option value="uiaInvoke">UIA 无焦点</option>
+                  <option value="windowClose">静默关窗</option>
+                  <option value="backgroundClick">后台坐标</option>
+                </select>
+              </div>
+            </div>
+            <button id="btnSavePicked" class="foot-btn primary" style="width:100%;height:32px;">保存并立即启用</button>
+          </div>
+          </div>
+          <div id="visualPane" class="pick-content" hidden>
+            <ol class="visual-steps" aria-label="截图学习步骤">
+              <li><span class="step" aria-hidden="true">1</span><span>选一种取样方式，切回有提示的软件。</span></li>
+              <li><span class="step" aria-hidden="true">2</span><span>在截图上框住固定文字，再点卡片自己的 ×。</span></li>
+              <li><span class="step" aria-hidden="true">3</span><span>保存规则，下次遇到相同提示时尝试关闭。</span></li>
+            </ol>
+            <div id="visualStatus" class="worker-status" role="status" hidden></div>
+            <div class="take-actions" id="takeActions">
+              <button class="foot-btn primary" id="learnHotkey" type="button" disabled>快捷键取样</button>
+              <button class="foot-btn" id="learnTimer" type="button" disabled>5 秒后取样</button>
+            </div>
+            <button id="cancelLearn" class="foot-btn" type="button" hidden>取消取样</button>
+            <div class="row-between">
+              <span class="hint-line">练习时可重复弹出示例卡片</span>
+              <button id="visualDemo" class="quiet-link" type="button" disabled>打开练习窗口</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: COMPACT RULES LIST -->
+      <section id="view-rules" class="view">
+        <div class="sec-label">
+          <span>拦截规则</span>
+          <div style="display:flex;gap:5px;">
+            <button class="mini-btn" id="btnPackSheet">导入导出</button>
+            <button class="mini-btn blue" id="btnNewRule">+ 新建</button>
+          </div>
+        </div>
+
+        <div class="glass-card" style="gap:8px;">
+          <input id="ruleSearch" class="input" aria-label="筛选规则" placeholder="筛选应用、进程或关键词…" type="search" />
+          <div id="rulesList" class="scroll-box"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: LOGS, SUBSCRIPTIONS & SAFETY -->
+      <section id="view-logs" class="view">
+        <div class="sec-label">
+          <span>拦截日志与设置</span>
+          <button class="mini-btn" id="btnClearLogs">清空日志</button>
+        </div>
+
+        <div class="glass-card" style="gap:8px;">
+          <div id="logsList" class="scroll-box" style="max-height:175px;"></div>
+
+          <div class="hairline"></div>
+
+          <button id="btnExceptionsToggle" class="disclosure-btn" type="button">
+            <span class="disclosure-arrow">›</span><span>通用检测的应用例外</span>
+          </button>
+          <div id="exceptionsPanel" class="disclosure-panel">
+            <div style="display:flex;gap:6px;">
+              <input id="newException" class="input" aria-label="排除的应用进程名" placeholder="进程名，如 example.exe" />
+              <button id="btnAddException" type="button" class="mini-btn">排除</button>
+            </div>
+            <div id="exceptionChips" class="chip-wrap"></div>
+          </div>
+          <button id="btnSubToggle" class="disclosure-btn" type="button">
+            <span class="disclosure-arrow">›</span>
+            <span>远程规则订阅</span>
+          </button>
+          <div id="subPanel" class="disclosure-panel">
+            <div style="display:flex;gap:6px;">
+              <input id="subUrl" class="input" aria-label="订阅规则 JSON 的链接" placeholder="粘贴 GitHub Raw 规则 JSON 链接" />
+              <button class="mini-btn blue" id="btnAddSub">订阅</button>
+            </div>
+            <div id="subsList" style="display:flex;flex-direction:column;gap:5px;"></div>
+          </div>
+
+          <button id="btnGuardToggle" class="disclosure-btn" type="button">
+            <span class="disclosure-arrow">›</span>
+            <span>全局防误关敏感词</span>
+          </button>
+          <div id="guardPanel" class="disclosure-panel">
+            <div style="display:flex;gap:6px;">
+              <input id="newForbidden" class="input" aria-label="新增保护词" placeholder="新增保护词，如：确认转账" />
+              <button class="mini-btn" id="btnAddForbidden">添加</button>
+            </div>
+            <div id="forbiddenChips" class="chip-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Dual Buttons (matching 设置 | 退出) -->
+      <div class="footer-bar">
+        <button class="foot-btn" id="btnFooterSettings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>规则与设置</span>
+        </button>
+        <button class="foot-btn" id="btnFooterQuit">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          <span>退出</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- JSON RULE SHEET -->
+<div id="ruleSheet" class="sheet-bg" role="dialog" aria-modal="true" aria-labelledby="ruleSheetTitle">
+  <div class="sheet">
+    <div class="row-between">
+      <div id="ruleSheetTitle" class="row-title">编辑规则</div>
+      <button class="mini-btn" onclick="closeSheet('ruleSheet')">关闭</button>
+    </div>
+    <textarea id="ruleJsonInput" class="textarea" aria-label="控件规则 JSON" spellcheck="false"></textarea>
+    <div class="footer-bar">
+      <button class="foot-btn" onclick="closeSheet('ruleSheet')">取消</button>
+      <button class="foot-btn primary" id="btnSaveRuleJson">保存规则</button>
+    </div>
+  </div>
+</div>
+
+<!-- PACK IMPORT / EXPORT SHEET -->
+<div id="packSheet" class="sheet-bg" role="dialog" aria-modal="true" aria-labelledby="packTitle">
+  <div class="sheet">
+    <div class="row-between">
+      <div class="row-title" id="packTitle">分享 / 导入控件规则包</div>
+      <button class="mini-btn" onclick="closeSheet('packSheet')">关闭</button>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="mini-btn" id="btnLoadExport">导出当前规则</button>
+      <button class="mini-btn" id="btnCopyPack">复制 JSON</button>
+    </div>
+    <textarea id="packJsonInput" class="textarea" aria-label="控件规则包 JSON" placeholder="粘贴控件规则包 JSON 后点击导入…" spellcheck="false"></textarea>
+    <div class="footer-bar">
+      <button class="foot-btn" onclick="closeSheet('packSheet')">关闭</button>
+      <button class="foot-btn primary" id="btnDoImport">导入规则包</button>
+    </div>
+  </div>
+</div>
+
+<div id="visualRuleSheet" class="sheet-bg" role="dialog" aria-modal="true" aria-labelledby="visualRuleTitle">
+  <div class="sheet">
+    <div>
+      <h2 id="visualRuleTitle" class="row-title">截图规则</h2>
+      <div id="visualRuleMeta" class="row-sub"></div>
+    </div>
+    <div class="hairline"></div>
+    <div class="row-between">
+      <div>
+        <label class="row-title" for="visualPointer">兼容鼠标点击</label>
+        <div class="row-sub" id="pointerHint">常规方式点不掉时开启。鼠标空闲后会短暂移到关闭位置。</div>
+      </div>
+      <label class="sw"><input type="checkbox" id="visualPointer" aria-describedby="pointerHint"><span class="sw-track"></span></label>
+    </div>
+    <div class="hairline"></div>
+    <div class="sheet-bar">
+      <button id="deleteVisual" class="mini-btn red" type="button">删除规则</button>
+      <button id="doneVisual" class="foot-btn wide" type="button">完成</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+const TOKEN = "__QUIETDESK_TOKEN__";
+const byId = (id) => document.getElementById(id);
+let appData = null;
+let visualState = { available: false, learning: false, message: "", rules: [] };
+let lastSnapTime = null;
+let currentView = "home";
+let pickMode = "control";
+let selectedVisualId = null;
+let writePending = false;
+let refreshing = null;
+let refreshQueued = false;
+const listVersions = new Map();
+let sheetOpener = null;
+
+function element(tag, className, text) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (text != null) item.textContent = text;
+  return item;
+}
+function actionButton(text, className, focusKey, onClick) {
+  const b = element("button", className, text);
+  b.type = "button";
+  b.dataset.focusKey = focusKey;
+  b.addEventListener("click", onClick);
+  return b;
+}
+function renderList(id, contents, build) {
+  const container = byId(id);
+  const version = JSON.stringify(contents);
+  if (listVersions.get(id) === version) return;
+  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
+  const scrollTop = container.scrollTop;
+  container.replaceChildren(...build());
+  listVersions.set(id, version);
+  if (focused) {
+    const replacement = [...container.querySelectorAll("[data-focus-key]")].find(el => el.dataset.focusKey === focused);
+    if (replacement) replacement.focus({preventScroll:true});
+  }
+  container.scrollTop = scrollTop;
+}
+function rowCopy(name, detail) {
+  const content = element("div","row-copy");
+  const title = element("div","mini-title",name);
+  const meta = element("div","mini-meta",detail);
+  title.title = name;
+  meta.title = detail;
+  content.append(title, meta);
+  return content;
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+async function api(method, path, body) {
+  const opts = { method, headers: { "X-QuietDesk-Token": TOKEN } };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const resp = await fetch(path, opts);
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || data.ok === false) throw new Error(data.error || data.message || `请求失败 (${resp.status})`);
+  return data;
+}
+
+window.switchView = (name) => {
+  currentView = name;
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.querySelectorAll(".icon-tab").forEach(b => b.classList.remove("active"));
+  const v = document.getElementById("view-" + name);
+  const b = document.querySelector(`.icon-tab[data-view="${name}"]`);
+  if (v) v.classList.add("active");
+  if (b) b.classList.add("active");
+  for (const tab of document.querySelectorAll(".icon-tab")) tab.setAttribute("aria-current", tab === b ? "page" : "false");
+};
+
+document.querySelectorAll(".icon-tab").forEach(btn => {
+  btn.addEventListener("click", () => switchView(btn.dataset.view));
+});
+
+function selectPickMode(mode) {
+  pickMode = mode;
+  const visual = mode === "visual";
+  byId("visualPane").hidden = !visual;
+  byId("controlPane").hidden = visual;
+  byId("modeControl").setAttribute("aria-pressed", String(!visual));
+  byId("modeVisual").setAttribute("aria-pressed", String(visual));
+  byId("pickerShortcut").textContent = visual ? "Ctrl + Alt + F8" : "Ctrl + Shift + X";
+}
+byId("modeControl").onclick = () => selectPickMode("control");
+byId("modeVisual").onclick = () => selectPickMode("visual");
+byId("homeAutoDemo").onclick = () => {
+  if (appData?.status.simulationMode) { triggerDemo("auto-offer"); return; }
+  change(() => api("POST","/api/visual/demo"),"已打开示例，可到日志查看自动检测结果");
+};
+function openLinkedView() {
+  if (location.hash === "#visual" || location.hash === "#inspector") {
+    switchView("picker");
+    selectPickMode(location.hash === "#visual" ? "visual" : "control");
+  } else {
+    switchView("home");
+  }
+}
+window.addEventListener("hashchange", openLinkedView);
+openLinkedView();
+
+function bindDisclosure(btnId, panelId) {
+  const btn = document.getElementById(btnId);
+  const panel = document.getElementById(panelId);
+  btn.setAttribute("aria-controls", panelId);
+  btn.setAttribute("aria-expanded", "false");
+  btn.addEventListener("click", () => {
+    const open = !panel.classList.contains("open");
+    panel.classList.toggle("open", open);
+    btn.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+  });
+}
+bindDisclosure("btnOptionsToggle", "optionsPanel");
+bindDisclosure("btnSubToggle", "subPanel");
+bindDisclosure("btnExceptionsToggle", "exceptionsPanel");
+bindDisclosure("btnGuardToggle", "guardPanel");
+
+window.openSubSection = (which) => {
+  const id = {guard:["btnGuardToggle","guardPanel"], exceptions:["btnExceptionsToggle","exceptionsPanel"], sub:["btnSubToggle","subPanel"]}[which];
+  if (!id) return;
+  document.getElementById(id[0]).classList.add("open");
+  byId(id[0]).setAttribute("aria-expanded", "true");
+  document.getElementById(id[1]).classList.add("open");
+};
+
+function shortAppLabel(name) {
+  const map = {
+    "WPS Office": "WPS",
+    "腾讯系客户端": "腾讯系",
+    "网易云音乐": "网易云",
+    "搜狗输入法": "搜狗"
+  };
+  return Object.hasOwn(map, name) ? map[name] : name;
+}
+
+function normalizeProcess(name) {
+  return String(name || "").split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, "");
+}
+
+function allRules() {
+  const semantic = (appData?.rules || []).map(rule => ({
+    id: rule.id, type: "control", name: rule.name, enabled: rule.enabled,
+    app: rule.appName || "其他", processes: rule.matchCriteria?.processNames || [],
+    words: [...(rule.matchCriteria?.anyAnchors || []), ...(rule.matchCriteria?.allAnchors || [])]
+  }));
+  const visual = visualState.rules.map(rule => {
+    const process = normalizeProcess(rule.processName);
+    const matching = semantic.filter(other => process && other.processes.some(p => normalizeProcess(p) === process));
+    const apps = new Set(matching.map(other => other.app));
+    const app = apps.size === 1 ? matching[0].app : (rule.appName || rule.processName || "其他");
+    return { id:rule.id, type:"visual", name:rule.name, enabled:rule.enabled, pointer:rule.pointer,
+      app, processes:[rule.processName || ""], words:["截图", rule.windowClass || ""] };
+  });
+  return [...visual, ...semantic];
+}
+
+function renderAll() {
+  if (!appData) return;
+  const st = appData.status;
+  const cfg = appData.config;
+  const rules = allRules();
+  const pointerOn = visualState.rules.some(r => r.enabled && r.pointer);
+  const logo = byId("logoMark");
+  logo.classList.toggle("paused", !st.enabled);
+  logo.classList.toggle("dry", st.enabled && st.dryRun);
+  const preview = st.simulationMode;
+  byId("masterTitle").textContent = !st.enabled ? "拦截已暂停" : st.dryRun ? "试运行 · 只记录命中" :
+    cfg.autoDetect ? "正在自动检测推广" : "正在运行专用规则";
+  const attempts = st.automaticAttemptsToday + st.visualAttemptsToday;
+  byId("brandWhisper").textContent = preview ? "本机模拟预览 · Windows 版支持桌面检测" :
+    !st.enabled ? "已暂停弹窗拦截" : st.dryRun ? "今日试运行命中 " + st.dryRunToday + " 次" :
+    "今日执行 " + (st.dismissedToday + attempts) + " 次 · 已保护 " + st.safetySkipsToday + " 次";
+  byId("masterSub").textContent = !st.enabled ? "打开开关即可继续检测" :
+    st.dryRun ? "保留推广卡片，在日志中查看判定" : !cfg.autoDetect ? "已启用的专用规则仍会生效" :
+    "推广出现后，识别并点它自己的关闭按钮";
+  if (pointerOn && st.enabled && !st.dryRun) byId("masterSub").textContent += " · 已启用兼容鼠标规则";
+  byId("homeRuleSummary").textContent = rules.filter(r => r.enabled).length + "/" + rules.length + " 条专用规则";
+  byId("appCoverageHint").textContent = !st.enabled ? "已暂停检测。点按应用可调整它的专用规则。" :
+    cfg.autoDetect ? "这些应用有专用规则，其他前台软件也会自动检测。" : "点按应用可切换专用规则，通用自动检测已关闭。";
+  for (const [id,value] of [["swEnabled",st.enabled],["swAutoDetect",cfg.autoDetect],["swDryRun",st.dryRun],["swAutoStart",st.autoStart]]) {
+    byId(id).checked = value;
+    byId(id).disabled = id === "swAutoStart" && preview;
+  }
+  byId("autoMethod").textContent = preview ? "Windows 版支持控件和本地文字识别" :
+    st.ocrAvailable ? "窗口控件与本地中英文文字识别" : "控件识别可用，缺少本地文字识别组件";
+  byId("autoExcludedCount").textContent = cfg.autoExcludedProcesses.length;
+  byId("homeAutoDemo").disabled = !st.enabled || !cfg.autoDetect || st.pickerActive || visualState.learning || (!preview && !visualState.available);
+  byId("homeAutoDemo").title = preview ? "体验通用检测示例" : "打开一张真实的练习推广卡片";
+  byId("forbiddenCount").textContent = (cfg.globalForbiddenTexts || []).length;
+  byId("simSection").style.display = preview ? "block" : "none";
+  const count = (appData.auditLogs || []).length;
+  byId("logDot").textContent = count > 99 ? "99+" : String(count);
+  byId("logDot").classList.toggle("show", count > 0);
+  const broken = st.circuitBrokenRules || [];
+  byId("breakerStrip").style.display = broken.length ? "flex" : "none";
+  if (broken.length) byId("breakerMsg").textContent = broken.length + " 条规则因频繁命中已暂停";
+  renderAppPills(rules);
+  renderRules();
+  renderLogs();
+  renderPicker();
+  renderVisual();
+  renderSubsAndGuard();
+}
+
+function renderAppPills(rules) {
+  const groups = new Map();
+  for (const r of rules.filter(r => r.type === "control").concat(rules.filter(r => r.type === "visual"))) {
+    if (!groups.has(r.app)) groups.set(r.app, {total:0, enabled:0});
+    const group = groups.get(r.app);
+    group.total++;
+    if (r.enabled) group.enabled++;
+  }
+  const items = [...groups];
+  renderList("appPillGrid", items, () => items.map(([app,group]) => {
+    const on = group.enabled > 0;
+    const b = actionButton(shortAppLabel(app),"app-pill" + (on ? " on" : ""),"app:" + app,() => toggleApp(app,!on));
+    b.title = app + " · 已启用 " + group.enabled + "/" + group.total + " 条";
+    b.setAttribute("aria-pressed", String(on));
+    b.setAttribute("aria-label", b.title);
+    return b;
+  }));
+}
+
+function ruleSwitch(rule) {
+  const label = element("label", "sw small");
+  const input = element("input");
+  input.type = "checkbox";
+  input.checked = rule.enabled;
+  input.dataset.focusKey = rule.type + ":switch:" + rule.id;
+  input.setAttribute("aria-label","启用 " + rule.name);
+  input.addEventListener("change", () => {
+    const enabled = input.checked;
+    input.checked = rule.enabled;
+    setRuleEnabled(rule.type, rule.id, enabled);
+  });
+  label.append(input, element("span","sw-track"));
+  return label;
+}
+
+function renderRules() {
+  const query = byId("ruleSearch").value.trim().toLowerCase();
+  const list = allRules().filter(rule =>
+    [rule.name, rule.app, ...rule.processes, ...rule.words].join(" ").toLowerCase().includes(query));
+  renderList("rulesList", list, () => list.length ? list.map(rule => {
+    const row = element("div","mini-item" + (rule.enabled ? "" : " off"));
+    const visual = rule.type === "visual";
+    const meta = (visual ? "截图学习" : "控件规则") + " · " + (rule.processes.filter(Boolean).join(", ") || rule.app);
+    row.append(rowCopy(rule.name,meta), actionButton(visual ? "设置" : "编辑","mini-btn",
+      rule.type + ":edit:" + rule.id,() => visual ? openVisualRule(rule.id) : editRule(rule.id)),ruleSwitch(rule));
+    return row;
+  }) : [element("div","empty",query ? "没有匹配的规则" : "还没有规则")]);
+}
+
+function renderLogs() {
+  const logs = (appData.auditLogs || []).slice(0,30);
+  const rules = allRules();
+  const rows = logs.map(ev => {
+    if (ev.ruleId === "auto:uia" || ev.ruleId === "auto:ocr" || ev.ruleId === "auto:popup") {
+      const excluded = (appData.config.autoExcludedProcesses || []).some(name => normalizeProcess(name) === normalizeProcess(ev.processName));
+      return {ev,automatic:true,excluded};
+    }
+    const visual = ev.ruleId?.startsWith("visual:");
+    const id = visual ? ev.ruleId.slice(7) : ev.ruleId;
+    const rule = rules.find(r => r.type === (visual ? "visual" : "control") && r.id === id);
+    return { ev, visual, id, active:!!rule?.enabled, exists:!!rule };
+  });
+  renderList("logsList",rows,() => rows.length ? rows.map(({ev,visual,id,active,exists,automatic,excluded}) => {
+    const row = element("div","mini-item");
+    const info = rowCopy(ev.ruleName, [ev.timestamp, automatic ? ev.processName : "", ev.detail].filter(Boolean).join(" · "));
+    const colors = { dismissed:"dot-ok", dryRunMatched:"dot-warn", attempted:"dot-blue", notice:"dot-warn",
+      skippedSafetyGuard:"dot-blue", skippedUserBusy:"dot-blue", skippedCircuitBreaker:"dot-warn" };
+    info.firstChild.prepend(element("span","tag-dot " + (colors[ev.outcome] || "dot-red")));
+    row.append(info);
+    if (automatic) {
+      const exception = actionButton(excluded ? "已排除" : "排除此应用","mini-btn","auto:log:"+ev.id,() => setAutoException(ev.processName,true));
+      exception.disabled = excluded;
+      row.append(exception);
+    } else if (exists) {
+      const pause = actionButton(active ? "暂停" : "已停用", "mini-btn", "log:" + ev.id,
+        () => setRuleEnabled(visual ? "visual" : "control",id,false));
+      pause.disabled = !active;
+      row.append(pause);
+    }
+    return row;
+  }) : [element("div","empty","暂无拦截记录")]);
+}
+
+function renderVisual() {
+  const semanticBusy = !!appData?.status.pickerActive;
+  const simulation = !!appData?.status.simulationMode;
+  const available = !!visualState.available && !simulation;
+  const learning = !!visualState.learning;
+  const status = byId("visualStatus");
+  const message = simulation ? "截图取样需要 Windows 桌面，当前为模拟预览。" :
+    visualState.message || (!available ? "截图组件尚未连接。" : learning ? "正在等待取样，请切回目标窗口。" : "");
+  status.hidden = !message;
+  if (status.textContent !== message) status.textContent = message;
+  status.classList.toggle("unavailable",!available);
+  byId("learnHotkey").disabled = byId("learnTimer").disabled = !available || learning || semanticBusy;
+  byId("takeActions").hidden = learning;
+  byId("cancelLearn").hidden = !learning || !available;
+  byId("visualDemo").disabled = !available || learning || semanticBusy;
+  byId("btnStartPicker").disabled = semanticBusy || learning;
+  byId("btnStartPicker").textContent = semanticBusy ? "正在拾取…" : simulation ? "体验模拟拾取" : "开始准星拾取";
+  byId("controlHint").textContent = simulation ? "使用内置示例查看识别结果和规则设置。" :
+    "用准星点选提示自己的关闭按钮，再保存控件规则。按 Esc 取消拾取。";
+  if (selectedVisualId !== null) {
+    const rule = visualState.rules.find(r => r.id === selectedVisualId);
+    if (!rule && available) { closeSheet("visualRuleSheet"); return; }
+    if (rule) {
+      byId("visualRuleTitle").textContent = rule.name;
+      byId("visualRuleMeta").textContent = ["截图规则", rule.processName, rule.windowClass].filter(Boolean).join(" · ");
+      byId("visualPointer").checked = rule.pointer;
+    }
+    byId("visualPointer").disabled = byId("deleteVisual").disabled = !available || !rule;
+  }
+}
+
+function renderPicker() {
+  const snap = appData.lastSnapshot;
+  const form = document.getElementById("pickerForm");
+  if (!snap) {
+    form.style.display = "none";
+    return;
+  }
+  form.style.display = "flex";
+
+  const key = JSON.stringify([snap.capturedAt,snap.window.processName,snap.cursorX,snap.cursorY,snap.suggestedRule?.id]);
+  if (key === lastSnapTime) return;
+  lastSnapTime = key;
+
+  const w = snap.window;
+  const nodeLabel = snap.pickedNode ? `控件「${snap.pickedNode.name || snap.pickedNode.automationId || snap.pickedNode.controlType}」` : "独立弹窗";
+  document.getElementById("pickerSnapMeta").textContent =
+    `${snap.capturedAt} 捕获 ${w.processName} · ${nodeLabel}`;
+
+  const sug = snap.suggestedRule;
+  if (sug) {
+    document.getElementById("pickName").value = sug.name || "";
+    document.getElementById("pickAppName").value = sug.appName || "";
+    document.getElementById("pickProcesses").value = (sug.matchCriteria.processNames || []).join(", ");
+    document.getElementById("pickAnchors").value = (sug.matchCriteria.anyAnchors || []).join(", ");
+    document.getElementById("pickActionKind").value = (sug.action && sug.action.kind) || "autoSilent";
+    const t = sug.matchCriteria.target;
+    document.getElementById("pickTargetName").value = t ? (t.nameEquals || []).join(", ") : "";
+  }
+}
+
+function renderSubsAndGuard() {
+  const exceptions = appData.config.autoExcludedProcesses || [];
+  renderList("exceptionChips",exceptions,() => exceptions.length ? exceptions.map(name => {
+    const chip = element("span","chip",name);
+    const remove = actionButton("×","","auto:allow:"+name,() => setAutoException(name,false));
+    remove.setAttribute("aria-label","恢复通用检测 " + name);
+    chip.append(remove);
+    return chip;
+  }) : [element("span","row-sub","尚未添加应用例外")]);
+  const subs = appData.config.subscriptions || [];
+  renderList("subsList",subs,() => subs.length ? subs.map(sub => {
+    const row = element("div","mini-item");
+    row.append(rowCopy(sub.name + " (" + sub.ruleCount + ")",sub.lastError || sub.lastSyncedAt || sub.url),
+      actionButton("同步","mini-btn","sub:sync:" + sub.id,() => syncSub(sub.id)),
+      actionButton("删除","mini-btn red","sub:delete:" + sub.id,() => deleteSub(sub.id)));
+    return row;
+  }) : [element("div","row-sub","暂未添加远程规则订阅")]);
+  const words = appData.config.globalForbiddenTexts || [];
+  renderList("forbiddenChips",words,() => words.map(word => {
+    const chip = element("span","chip",word);
+    const remove = actionButton("×","","guard:" + word,() => removeForbidden(word));
+    remove.setAttribute("aria-label","移除保护词 " + word);
+    chip.append(remove);
+    return chip;
+  }));
+}
+
+async function refresh() {
+  if (refreshing) { refreshQueued = true; return refreshing; }
+  refreshing = (async () => {
+    do {
+      refreshQueued = false;
+      const [base, visual] = await Promise.allSettled([api("GET","/api/state"), api("GET","/api/visual/state")]);
+      if (base.status === "rejected") {
+        byId("brandWhisper").textContent = "本地控制面板连接已断开";
+        byId("logoMark").classList.add("paused");
+        byId("masterTitle").textContent = "等待重新连接";
+        byId("masterSub").textContent = "请检查 QuietDesk 是否仍在运行";
+        for (const id of ["swEnabled","swAutoDetect","swDryRun","swAutoStart","homeAutoDemo","btnStartPicker","learnHotkey","learnTimer","visualDemo","cancelLearn"]) byId(id).disabled = true;
+        continue;
+      }
+      appData = base.value;
+      visualState = visual.status === "fulfilled" ?
+        { ...visual.value, rules:Array.isArray(visual.value.rules) ? visual.value.rules : [] } :
+        { available:false, learning:false, rules:[], message:"截图组件暂不可用。 " + visual.reason.message };
+      renderAll();
+    } while (refreshQueued);
+  })();
+  try { await refreshing; } finally { refreshing = null; }
+}
+
+async function change(request, successText) {
+  if (writePending) return false;
+  writePending = true;
+  try {
+    const result = await request();
+    if (successText) toast(typeof successText === "function" ? successText(result) : successText);
+    return true;
+  } catch (error) {
+    toast(error.message);
+    return false;
+  } finally {
+    try { await refresh(); } finally { writePending = false; }
+  }
+}
+
+function toggleApp(name, enabled) {
+  return change(async () => {
+    const group = allRules().filter(rule => rule.app === name);
+    const pending = group.filter(rule => rule.enabled !== enabled);
+    if (pending.some(rule => rule.type === "control"))
+      await api("POST","/api/rules/toggle-app",{appName:name,enabled});
+    for (const rule of pending.filter(r => r.type === "visual"))
+      await api("POST","/api/visual/set",{id:rule.id,enabled});
+  }, shortAppLabel(name) + (enabled ? "已开启" : "已暂停"));
+}
+
+function setAutoException(name, excluded) {
+  return change(() => api("POST","/api/auto/exclusion",{processName:name,excluded}),
+    excluded ? "通用检测已排除此应用" : "已恢复此应用的通用检测");
+}
+byId("btnAddException").onclick = async () => {
+  const field = byId("newException");
+  const name = field.value.trim();
+  if (!name) { field.focus(); return; }
+  if (await setAutoException(name,true) && field.value.trim() === name) field.value="";
+};
+byId("newException").onkeydown = event => { if (event.key === "Enter") byId("btnAddException").click(); };
+
+function setRuleEnabled(type, id, enabled) {
+  return change(() => api("POST",type === "visual" ? "/api/visual/set" : "/api/rules/toggle",{id,enabled}),
+    enabled ? "规则已启用" : "规则已暂停");
+}
+
+function openVisualRule(id) {
+  selectedVisualId = id;
+  renderVisual();
+  openSheet("visualRuleSheet");
+}
+byId("visualPointer").onchange = e => {
+  const rule = visualState.rules.find(r => r.id === selectedVisualId);
+  if (!rule) return;
+  const pointer = e.target.checked;
+  e.target.checked = rule.pointer;
+  change(() => api("POST","/api/visual/set",{id:rule.id,pointer}),
+    pointer ? "此规则已启用兼容鼠标点击" : "此规则已改为指针保持原位");
+};
+byId("deleteVisual").onclick = async () => {
+  const rule = visualState.rules.find(r => r.id === selectedVisualId);
+  if (!rule || !confirm("删除截图规则「" + rule.name + "」？")) return;
+  if (await change(() => api("POST","/api/visual/delete",{id:rule.id}),"已删除截图规则"))
+    closeSheet("visualRuleSheet");
+};
+byId("doneVisual").onclick = () => closeSheet("visualRuleSheet");
+byId("learnHotkey").onclick = () => change(() => api("POST","/api/visual/learn",{mode:"hotkey"}),
+  "切回目标窗口，按 Ctrl + Alt + F8 取样");
+byId("learnTimer").onclick = () => change(() => api("POST","/api/visual/learn",{mode:"timer"}),
+  "请在 5 秒内切回目标窗口");
+byId("cancelLearn").onclick = () => change(() => api("POST","/api/visual/cancel"),"已取消取样");
+byId("visualDemo").onclick = () => change(() => api("POST","/api/visual/demo"),"已打开练习窗口");
+
+window.startPicker = async () => {
+  if (await change(() => api("POST","/api/picker/start"),
+    appData?.status.simulationMode ? "正在生成示例规则" : "准星已启动，请选中提示自己的关闭按钮")) {
+    switchView("picker");
+    selectPickMode("control");
+    setTimeout(refresh,450);
+  }
+};
+
+window.triggerDemo = async (scenario) => {
+  try {
+    const res = await api("POST", "/api/demo/trigger", { scenario });
+    toast(res.message || "已触发模拟");
+    refresh();
+  } catch (e) { toast(e.message); }
+};
+
+document.getElementById("btnStartPicker").onclick = startPicker;
+
+for (const [id,key] of [["swEnabled","enabled"],["swAutoDetect","autoDetect"],["swDryRun","dryRun"],["swAutoStart","autoStart"]]) {
+  byId(id).onchange = e => {
+    const next = e.target.checked;
+    e.target.checked = !next;
+    change(() => api("POST","/api/config",{[key]:next}));
+  };
+}
+byId("btnResetBreaker").onclick = () => change(() => api("POST","/api/breaker/reset"),"已恢复暂停的规则");
+byId("btnClearLogs").onclick = () => change(() => api("POST","/api/logs/clear"),"日志已清空");
+
+document.getElementById("btnFooterSettings").onclick = () => {
+  switchView(currentView === "rules" ? "home" : "rules");
+};
+
+document.getElementById("btnFooterQuit").onclick = async () => {
+  try { await api("POST","/api/quit"); }
+  catch (err) { toast(err.message); return; }
+  toast("正在退出 QuietDesk…");
+  setTimeout(() => window.close(),180);
+};
+
+byId("ruleSearch").oninput = renderRules;
+
+function openSheet(id) {
+  const sheet = byId(id);
+  sheetOpener = document.activeElement;
+  sheet.classList.add("open");
+  document.querySelector(".stage").inert = true;
+  sheet.querySelector("button,input,textarea")?.focus({preventScroll:true});
+}
+window.closeSheet = id => {
+  const sheet = byId(id);
+  if (!sheet.classList.contains("open")) return;
+  sheet.classList.remove("open");
+  document.querySelector(".stage").inert = false;
+  if (id === "visualRuleSheet") selectedVisualId = null;
+  if (sheetOpener?.isConnected) sheetOpener.focus({preventScroll:true});
+  else document.querySelector(".icon-tab.active")?.focus({preventScroll:true});
+  sheetOpener = null;
+};
+document.addEventListener("keydown", e => {
+  const sheet = document.querySelector(".sheet-bg.open");
+  if (!sheet) return;
+  if (e.key === "Escape") { e.preventDefault(); closeSheet(sheet.id); return; }
+  if (e.key !== "Tab") return;
+  const targets = [...sheet.querySelectorAll("button:not(:disabled), input:not(:disabled), textarea:not(:disabled)")].filter(el => el.offsetParent);
+  if (!targets.length) return;
+  if (e.shiftKey && document.activeElement === targets[0]) { e.preventDefault(); targets.at(-1).focus(); }
+  if (!e.shiftKey && document.activeElement === targets.at(-1)) { e.preventDefault(); targets[0].focus(); }
+});
+
+window.editRule = (id) => {
+  const r = (appData.rules || []).find(x => x.id === id);
+  if (!r) return;
+  document.getElementById("ruleSheetTitle").textContent = r.name;
+  document.getElementById("ruleJsonInput").value = JSON.stringify(r, null, 2);
+  openSheet("ruleSheet");
+};
+
+document.getElementById("btnNewRule").onclick = () => {
+  const tpl = {
+    id: "custom-" + Date.now().toString().slice(-6),
+    name: "自定义弹窗规则",
+    appName: "百度网盘",
+    description: "",
+    enabled: true,
+    source: { kind: "user" },
+    priority: 120,
+    matchCriteria: {
+      processNames: ["baidunetdisk.exe"],
+      popupOnly: false,
+      excludeMainWindow: false,
+      anyAnchors: ["开通超级会员"],
+      target: {
+        controlTypes: ["Button", "Hyperlink", "Text", "Custom"],
+        nameEquals: ["关闭", "暂不开通", "×"],
+        maxControlWidth: 160,
+        maxControlHeight: 56
+      }
+    },
+    action: { kind: "autoSilent" },
+    safety: { forbiddenTexts: [], requireUserIdleMs: 200, skipWhenMousePressed: true },
+    cooldownMs: 2500,
+    maxHitsPerMinute: 6
+  };
+  document.getElementById("ruleSheetTitle").textContent = "新建控件规则";
+  document.getElementById("ruleJsonInput").value = JSON.stringify(tpl, null, 2);
+  openSheet("ruleSheet");
+};
+
+document.getElementById("btnSaveRuleJson").onclick = async () => {
+  try {
+    const parsed = JSON.parse(document.getElementById("ruleJsonInput").value);
+    await api("POST", "/api/rules", parsed);
+    closeSheet("ruleSheet");
+    toast("规则已保存");
+    refresh();
+  } catch (e) { toast(e.message); }
+};
+
+document.getElementById("btnSavePicked").onclick = async () => {
+  if (!appData || !appData.lastSnapshot || !appData.lastSnapshot.suggestedRule) return;
+  const rule = JSON.parse(JSON.stringify(appData.lastSnapshot.suggestedRule));
+  rule.name = document.getElementById("pickName").value.trim() || rule.name;
+  rule.appName = document.getElementById("pickAppName").value.trim() || rule.appName;
+  rule.matchCriteria.processNames = document.getElementById("pickProcesses").value
+    .split(/[,，]/).map(s => s.trim()).filter(Boolean);
+  rule.matchCriteria.anyAnchors = document.getElementById("pickAnchors").value
+    .split(/[,，]/).map(s => s.trim()).filter(Boolean);
+
+  const kind = document.getElementById("pickActionKind").value;
+  if (kind === "backgroundClick") {
+    const w = appData.lastSnapshot.window;
+    rule.action = {
+      kind: "backgroundClick",
+      rightOffset: Math.max(4, w.bounds.right - appData.lastSnapshot.cursorX),
+      topOffset: Math.max(4, appData.lastSnapshot.cursorY - w.bounds.top)
+    };
+  } else {
+    rule.action = { kind };
+  }
+
+  const tNames = document.getElementById("pickTargetName").value
+    .split(/[,，]/).map(s => s.trim()).filter(Boolean);
+  if (kind === "windowClose") {
+    rule.matchCriteria.target = null;
+    rule.matchCriteria.popupOnly = true;
+    rule.matchCriteria.excludeMainWindow = true;
+  } else if (tNames.length > 0) {
+    rule.matchCriteria.target = rule.matchCriteria.target || {
+      controlTypes: ["Button", "Hyperlink", "Text", "Custom", "Image"],
+      nameEquals: [],
+      nameContains: [],
+      maxControlWidth: 180,
+      maxControlHeight: 64
+    };
+    rule.matchCriteria.target.nameEquals = tNames;
+  }
+
+  try {
+    await api("POST", "/api/rules", rule);
+    toast("新规则已保存并启用");
+    switchView("home");
+    refresh();
+  } catch (e) { toast(e.message); }
+};
+
+document.getElementById("btnPackSheet").onclick = () => {
+  document.getElementById("packJsonInput").value = "";
+  openSheet("packSheet");
+};
+
+document.getElementById("btnLoadExport").onclick = async () => {
+  try {
+    const pack = await api("GET", "/api/rules/export");
+    document.getElementById("packJsonInput").value = JSON.stringify(pack, null, 2);
+    toast("已生成控件规则包 JSON");
+  } catch (e) { toast(e.message); }
+};
+
+document.getElementById("btnCopyPack").onclick = async () => {
+  const txt = document.getElementById("packJsonInput").value;
+  if (!txt) return toast("内容为空");
+  try { await navigator.clipboard.writeText(txt); toast("已复制"); } catch (_) { toast("请手动复制"); }
+};
+
+document.getElementById("btnDoImport").onclick = async () => {
+  const json = document.getElementById("packJsonInput").value.trim();
+  if (!json) return toast("请粘贴 JSON");
+  try {
+    const res = await api("POST", "/api/rules/import", { json });
+    closeSheet("packSheet");
+    toast(`已导入 ${res.imported} 条规则`);
+    refresh();
+  } catch (e) { toast(e.message); }
+};
+
+document.getElementById("btnAddSub").onclick = async () => {
+  const url = document.getElementById("subUrl").value.trim();
+  if (!url) return toast("请输入订阅链接");
+  try {
+    const res = await api("POST", "/api/subscriptions", { name: "", url });
+    document.getElementById("subUrl").value = "";
+    toast(res.message || "已添加订阅");
+    refresh();
+  } catch (e) { toast(e.message); }
+};
+
+window.syncSub = async (id) => {
+  try {
+    const res = await api("POST", "/api/subscriptions/sync", { id });
+    toast(`已同步 ${res.ruleCount} 条规则`);
+    refresh();
+  } catch (e) { toast(e.message); }
+};
+
+window.deleteSub = id => change(() => api("DELETE","/api/subscriptions/" + encodeURIComponent(id)),"已移除订阅");
+
+document.getElementById("btnAddForbidden").onclick = async () => {
+  const inp = document.getElementById("newForbidden");
+  const w = inp.value.trim();
+  if (!w) return;
+  if (!appData) return toast("正在读取保护词");
+  const list = [...(appData.config.globalForbiddenTexts || [])];
+  if (!list.includes(w)) list.push(w);
+  if (await change(() => api("POST","/api/config",{globalForbiddenTexts:list}),"已添加保护词") && inp.value.trim() === w)
+    inp.value = "";
+};
+
+window.removeForbidden = word => {
+  const list = (appData.config.globalForbiddenTexts || []).filter(w => w !== word);
+  return change(() => api("POST","/api/config",{globalForbiddenTexts:list}),"已移除保护词");
+};
+
+refresh();
+setInterval(() => { if (!refreshing) refresh(); }, 1400);
+</script>
+</body>
+</html>

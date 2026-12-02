@@ -1,0 +1,28 @@
+name: Build Windows Package
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Puts rc.exe from the Windows SDK on PATH for build.rs.
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Run unit tests
+        run: cargo test --locked
+      - name: Build QuietDesk with the OCR and capture components
+        shell: cmd
+        run: build-windows.cmd
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuietDesk-windows-x64
+          path: dist/
